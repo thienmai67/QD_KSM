@@ -76,10 +76,14 @@
         </main>
 
         <!-- Màn hình 2: Đếm ngược mở cổng -->
-        <main class="card hidden" id="countCard">
+        <main class="card hidden gate-card" id="countCard">
+            <div class="gate-door gate-left"></div>
+            <div class="gate-door gate-right"></div>
+            <div class="gate-glow"></div>
+            <div class="gate-ring"></div>
             <div id="count">3</div>
-            <p class="sub">Cổng băng đang mở...</p>
-            <div class="gifts">🎁 🎄 🎁</div>
+            <p class="sub gate-sub">Cổng băng đang mở...</p>
+            <div class="gifts gate-gifts">🎁 🎄 🎁</div>
         </main>
 
         <!-- Màn hình 3: Trang cá nhân thành viên -->
@@ -445,6 +449,8 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
     <script src="./script.js"></script>
 </body>
 </html>

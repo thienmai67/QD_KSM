@@ -813,21 +813,40 @@ async function verifyMemberPass() {
 function countdown(done) {
   isCountingDown = true;
   showOnly(countCard);
-  let n = 3;
-  $("count").textContent = n;
-  tone(784, 0, 0.3, "triangle", 0.12);
-
-  const t = setInterval(() => {
-    n--;
-    if (n > 0) {
-      $("count").textContent = n;
-      tone(784, 0, 0.3, "triangle", 0.12);
-    } else {
-      clearInterval(t);
-      isCountingDown = false;
-      done();
-    }
-  }, 850);
+  const countEl = $("count");
+  const finish = () => { isCountingDown = false; done(); };
+  if (!window.gsap) {
+    let n = 3; countEl.textContent = n; tone(784, 0, 0.3, "triangle", 0.12);
+    const t = setInterval(() => {
+      n--;
+      if (n > 0) { countEl.textContent = n; tone(784, 0, 0.3, "triangle", 0.12); }
+      else { clearInterval(t); finish(); }
+    }, 850);
+    return;
+  }
+  const tl = gsap.timeline({ onComplete: finish });
+  gsap.set([".gate-left", ".gate-right"], { xPercent: 0, rotateY: 0, opacity: 1 });
+  gsap.set(".gate-glow", { opacity: 0 });
+  [3, 2, 1].forEach((n, i) => {
+    tl.call(() => { countEl.textContent = n; tone(659 + i * 130, 0, 0.35, "triangle", 0.13); })
+      .fromTo(countEl, { scale: 2.4, opacity: 0, rotate: -8 }, { scale: 1, opacity: 1, rotate: 0, duration: 0.42, ease: "back.out(2.2)" })
+      .fromTo(".gate-ring", { scale: 0.4, opacity: 0.9 }, { scale: 2.1, opacity: 0, duration: 0.55, ease: "power2.out" }, "<")
+      .to(countEl, { scale: 0.82, opacity: 0.25, duration: 0.22, ease: "power2.in" }, "+=0.12");
+  });
+  tl.call(() => {
+      countEl.textContent = "❄️";
+      tone(1046, 0, 0.6, "triangle", 0.15); tone(1318, 0.12, 0.7, "sine", 0.12);
+      if (window.confetti) {
+        const base = { particleCount: 90, spread: 75, startVelocity: 48, colors: ["#ffffff", "#7dd3fc", "#ffd166", "#ff8fd1"] };
+        confetti({ ...base, angle: 60, origin: { x: 0, y: 0.75 } });
+        confetti({ ...base, angle: 120, origin: { x: 1, y: 0.75 } });
+      }
+    })
+    .fromTo(countEl, { scale: 0.4, opacity: 0 }, { scale: 1.25, opacity: 1, duration: 0.35, ease: "back.out(2.5)" })
+    .to(".gate-glow", { opacity: 1, duration: 0.3 }, "<")
+    .to(".gate-left", { xPercent: -108, rotateY: 38, duration: 0.75, ease: "power3.inOut" }, "<")
+    .to(".gate-right", { xPercent: 108, rotateY: -38, duration: 0.75, ease: "power3.inOut" }, "<")
+    .to(countEl, { scale: 1.7, opacity: 0, duration: 0.35, ease: "power2.in" }, "-=0.25");
 }
 
 $("openBtn").addEventListener("click", openGate);
