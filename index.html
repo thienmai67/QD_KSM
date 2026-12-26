@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Quân Đoàn KSM</title>
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+    <!-- Lớp ảnh nền cá nhân (đồng bộ màu & hiệu ứng theo ảnh) -->
+    <div class="bg-photo-layer" id="bgPhotoLayer" aria-hidden="true"></div>
+
+    <!-- Cảnh nền hừng đông và lâu đài băng -->
+    <div class="dawn-bg" aria-hidden="true">
+        <div class="sun-glow"></div>
+        <div class="castle">
+            <span class="spire spire-1"></span>
+            <span class="spire spire-2"></span>
+            <span class="spire spire-main"></span>
+            <span class="spire spire-3"></span>
+            <span class="spire spire-4"></span>
+            <span class="castle-base"></span>
+        </div>
+    </div>
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <canvas id="fx" aria-hidden="true"></canvas>
+
+    <div class="wrap">
+        <!-- Màn hình 1: Cổng đăng nhập (không gợi ý hay lộ danh sách thành viên) -->
+        <main class="card" id="loginCard">
+            <div class="crest">
+                <div class="owl" id="siteCrest">
+                    <img id="siteCrestImg" src="./images/images.jpg" alt="Biểu tượng trang web">
+                    <span id="siteCrestFallback" class="hidden">🛡️</span>
+                </div>
+                <span class="event-tag">16/12 · SỰ KIỆN MÙA ĐÔNG</span>
+            </div>
+            <h1>Quân Đoàn KSM<br>Vào Mùa Noel</h1>
+            <p class="sub">Đón ánh dương rực rỡ 🎄</p>
+            <div class="gate" aria-hidden="true">❄️</div>
+
+            <div class="form-group">
+                <input id="nameInput" type="text" placeholder="Nhập họ và tên của bạn"
+                       autocomplete="off" autocapitalize="words" spellcheck="false">
+                <button type="button" id="openBtn">MỞ CỔNG BĂNG</button>
+                <p id="msg" class="status-msg" role="alert"></p>
+            </div>
+
+            <!-- Hộp gửi yêu cầu chờ Admin duyệt cho người mới -->
+            <div id="joinRequestBox" class="auth-box hidden">
+                <p class="panel-desc">Bạn là người mới? Gửi yêu cầu để Admin duyệt mở cổng cho bạn nhé!</p>
+                <button type="button" id="sendJoinReqBtn">📩 Gửi yêu cầu chờ Admin duyệt</button>
+            </div>
+
+            <!-- Ô mật khẩu thành viên (chỉ hiện nếu tài khoản đã đặt mật khẩu) -->
+            <div id="memberPassBox" class="auth-box hidden">
+                <p class="admin-title">🔐 Nhập mật khẩu cổng cá nhân</p>
+                <div class="pass-wrap">
+                    <input id="memberPass" type="password" placeholder="Mật khẩu của bạn" autocomplete="off">
+                    <button type="button" class="eye-btn" data-target="memberPass" aria-label="Hiện mật khẩu">👁️</button>
+                </div>
+                <button type="button" id="memberPassBtn">VÀO TRANG CÁ NHÂN</button>
+                <p id="memberPassMsg" class="status-msg" role="alert"></p>
+            </div>
+
+            <!-- Ô mật khẩu Admin (chỉ hiện khi nhập đúng họ tên Admin) -->
+            <div id="adminBox" class="auth-box hidden">
+                <p class="admin-title">👑 Xin chào Admin, vui lòng nhập mật khẩu</p>
+                <div class="pass-wrap">
+                    <input id="adminPass" type="password" placeholder="Mật khẩu Admin" autocomplete="off">
+                    <button type="button" class="eye-btn" data-target="adminPass" aria-label="Hiện mật khẩu">👁️</button>
+                </div>
+                <button type="button" id="adminBtn">VÀO QUẢN TRỊ</button>
+                <p id="adminMsg" class="status-msg" role="alert"></p>
+            </div>
+        </main>
+
+        <!-- Màn hình 2: Đếm ngược mở cổng -->
+        <main class="card hidden" id="countCard">
+            <div id="count">3</div>
+            <p class="sub">Cổng băng đang mở...</p>
+            <div class="gifts">🎁 🎄 🎁</div>
+        </main>
+
+        <!-- Màn hình 3: Trang cá nhân thành viên -->
+        <main class="card hidden" id="resultCard">
+            <div class="avatar" id="avatar">
+                <img id="avatarImg" class="hidden" alt="Ảnh đại diện">
+                <span id="avatarFallback">🎅</span>
+            </div>
+            <span class="member-badge" id="memberBadge">Người chơi</span>
+            <h1 class="result-title" id="memberTitle">Chào mừng!</h1>
+            <p id="intro"></p>
+
+            <!-- Thống kê cá nhân -->
+            <section class="stats-grid" aria-label="Thống kê cá nhân">
+                <div class="stat-box">
+                    <span class="stat-icon">🎁</span>
+                    <strong id="statGifts">0</strong>
+                    <span class="stat-label">Quà nhận</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-icon">❤️</span>
+                    <strong id="statHearts">0</strong>
+                    <span class="stat-label">Tim nhận</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-icon">🏆</span>
+                    <strong id="statScore">0</strong>
+                    <span class="stat-label">Điểm hạng</span>
+                </div>
+            </section>
+
+            <!-- Hộp hỏi đặt mật khẩu lần đầu -->
+            <section id="firstPassBox" class="panel-box hidden">
+                <h2 class="panel-title">🔐 Bảo vệ cổng cá nhân?</h2>
+                <p class="panel-desc">Đây là lần đầu bạn vào cổng. Bạn có muốn đặt mật khẩu cho lần đăng nhập sau không?</p>
+                <div class="pass-wrap">
+                    <input id="firstPassInput" type="password" placeholder="Nhập mật khẩu mới (tuỳ chọn)" autocomplete="new-password">
+                    <button type="button" class="eye-btn" data-target="firstPassInput" aria-label="Hiện mật khẩu">👁️</button>
+                </div>
+                <div class="btn-row">
+                    <button type="button" id="saveFirstPassBtn">Đặt mật khẩu</button>
+                    <button type="button" id="skipFirstPassBtn" class="btn-ghost">Bỏ qua</button>
+                </div>
+                <p id="firstPassMsg" class="status-msg" role="alert"></p>
+            </section>
+
+            <!-- Thông báo kết bạn (lời mời đến & tin vui được chấp nhận) -->
+            <section id="notifySection" class="panel-box notify-box hidden">
+                <h2 class="panel-title">🔔 Thông báo kết bạn</h2>
+                <div id="notifyList" class="stack-list"></div>
+            </section>
+
+            <!-- Khu vực chỉnh sửa hồ sơ cá nhân -->
+            <section class="panel-box" id="profileSection">
+                <button type="button" id="toggleProfileBtn" class="btn-ghost btn-compact">✏️ Chỉnh hồ sơ cá nhân</button>
+                <p id="profileToast" class="toast-msg hidden" aria-live="polite"></p>
+                <div id="profileBox" class="hidden">
+                    <div class="field">
+                        <label for="pDisplayName">Tên hiển thị của bạn</label>
+                        <input id="pDisplayName" type="text" placeholder="Nhập tên bạn muốn hiển thị..." autocomplete="off">
+                    </div>
+                    <div class="field field-inline">
+                        <label for="pColor">Màu chủ đạo</label>
+                        <div class="color-picker-wrap">
+                            <input id="pColor" type="color" value="#4da3ff">
+                            <span id="pColorHex">#4da3ff</span>
+                        </div>
+                    </div>
+                    <div class="field field-inline">
+                        <label for="pBgColor">Màu nền cá nhân</label>
+                        <div class="color-picker-wrap">
+                            <input id="pBgColor" type="color" value="#0c2a60">
+                            <button type="button" id="resetBgBtn" class="btn-ghost btn-pill">Mặc định</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="pBgFile">Ảnh nền trang Profile (chọn ảnh bất kỳ từ máy)</label>
+                        <div class="btn-row">
+                            <button type="button" id="pickBgImgBtn" class="btn-ghost">🖼️ Chọn ảnh nền</button>
+                            <button type="button" id="clearBgImgBtn" class="btn-danger hidden">🗑️ Gỡ ảnh nền</button>
+                        </div>
+                        <input id="pBgFile" type="file" accept="image/*" class="hidden">
+                        <div id="bgPaletteBar" class="palette-bar hidden">
+                            <span>Bảng màu đồng bộ từ ảnh:</span>
+                            <span class="palette-dots">
+                                <i class="color-dot" id="palDot1"></i>
+                                <i class="color-dot" id="palDot2"></i>
+                                <i class="color-dot" id="palDot3"></i>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>Hiệu ứng nền &amp; bông tuyết (đồng bộ theo ảnh)</label>
+                        <div class="effect-grid" id="effectPicker">
+                            <button type="button" class="effect-chip active" data-effect="auto">✨ Tự động theo ảnh</button>
+                            <button type="button" class="effect-chip" data-effect="crystal">❄️ Tuyết pha lê</button>
+                            <button type="button" class="effect-chip" data-effect="blizzard">🌨️ Bão tuyết</button>
+                            <button type="button" class="effect-chip" data-effect="bokeh">🫧 Bokeh ánh sáng</button>
+                            <button type="button" class="effect-chip" data-effect="petals">🌸 Cánh hoa bay</button>
+                            <button type="button" class="effect-chip" data-effect="stars">⭐ Bụi sao băng</button>
+                            <button type="button" class="effect-chip" data-effect="fireflies">🪄 Đom đóm sáng</button>
+                            <button type="button" class="effect-chip" data-effect="hearts">💖 Mưa tim bay</button>
+                            <button type="button" class="effect-chip" data-effect="embers">🔥 Tàn lửa bừng</button>
+                            <button type="button" class="effect-chip" data-effect="aurora">🌌 Dải cực quang</button>
+                            <button type="button" class="effect-chip" data-effect="confetti">🎊 Pháo giấy</button>
+                            <button type="button" class="effect-chip" data-effect="rain">🌧️ Mưa ánh sáng</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="pBio">Lời giới thiệu / câu chào cá nhân</label>
+                        <textarea id="pBio" rows="2" placeholder="Lời chúc hoặc giới thiệu bản thân..."></textarea>
+                    </div>
+                    <div class="field">
+                        <label for="pAvatarFile">Ảnh đại diện (chọn từ máy)</label>
+                        <div class="btn-row">
+                            <button type="button" id="pickAvatarBtn" class="btn-ghost">📷 Chọn ảnh từ máy</button>
+                            <button type="button" id="clearAvatarBtn" class="btn-danger hidden">🗑️ Gỡ ảnh</button>
+                        </div>
+                        <input id="pAvatarFile" type="file" accept="image/*" class="hidden">
+                    </div>
+                    <p id="profileMsg" class="status-msg" role="alert"></p>
+                    <button type="button" id="saveProfileBtn">Lưu thay đổi hồ sơ</button>
+                </div>
+            </section>
+
+            <!-- Khu vực Mini-game Noel Free Fire -->
+            <section class="panel-box" id="gamesSection">
+                <h2 class="panel-title">🎮 Mini-game Lễ Hội Tuyết</h2>
+                <p class="panel-desc">Chơi mỗi ngày để tích điểm leo hạng nhận quà Top 1</p>
+
+                <!-- Tab chọn trò chơi -->
+                <div class="tab-row">
+                    <button type="button" class="tab-btn active" data-game-tab="mystery">🎁 Hộp Quà Bí Ẩn</button>
+                    <button type="button" class="tab-btn" data-game-tab="memory">🃏 Lật Thẻ 3×4</button>
+                </div>
+
+                <!-- Trò 1: Mở Hộp Quà Bí Ẩn -->
+                <div id="mysteryGameBox" class="game-pane">
+                    <p class="game-meta">Lượt còn lại hôm nay: <strong id="mysteryTurns">3</strong>/3</p>
+                    <div class="mystery-grid" id="mysteryGrid">
+                        <button type="button" class="mystery-box" data-box-idx="0">🎁<span>Hộp Băng</span></button>
+                        <button type="button" class="mystery-box" data-box-idx="1">🎁<span>Hộp Vàng</span></button>
+                        <button type="button" class="mystery-box" data-box-idx="2">🎁<span>Hộp Tuyết</span></button>
+                    </div>
+                    <p id="mysteryResult" class="toast-msg" aria-live="polite"></p>
+                </div>
+
+                <!-- Trò 2: Lật Thẻ Bài Noel 3x4 -->
+                <div id="memoryGameBox" class="game-pane hidden">
+                    <div class="memory-bar">
+                        <span>Lượt chơi: <strong id="memoryTurns">3</strong>/3</span>
+                        <span>Số lần lật: <strong id="memoryMoves">0</strong></span>
+                    </div>
+                    <div class="memory-grid" id="memoryGrid"></div>
+                    <button type="button" id="startMemoryBtn" class="btn-compact">Chơi ván mới</button>
+                    <p id="memoryResult" class="toast-msg" aria-live="polite"></p>
+                </div>
+            </section>
+
+            <!-- Thanh chọn nhanh 4 khu vực cộng đồng dạng nút bấm chạm tay -->
+            <div class="hub-tabs" id="socialTabs" role="tablist" aria-label="Chuyển nhanh mục cộng đồng">
+                <button type="button" class="hub-tab hub-tab-all active" data-social-tab="all">📋 Xem tất cả</button>
+                <button type="button" class="hub-tab" data-social-tab="friends">🤝 Bạn bè</button>
+                <button type="button" class="hub-tab" data-social-tab="pending">⏳ Chờ kết bạn</button>
+                <button type="button" class="hub-tab" data-social-tab="suggest">✨ Gợi ý</button>
+                <button type="button" class="hub-tab" data-social-tab="rank">🏆 Bảng xếp hạng</button>
+            </div>
+            <p id="friendToast" class="toast-msg" aria-live="polite"></p>
+
+            <!-- 1. Danh sách bạn bè đã kết nối -->
+            <section class="panel-box panel-friends" id="myFriendsSection">
+                <div class="section-head">
+                    <h2 class="section-title">🤝 Bạn bè của bạn</h2>
+                    <span class="count-pill" id="countFriends">0</span>
+                </div>
+                <p class="section-sub">Tặng tối đa 1 hộp quà và 1 lượt tim cho mỗi người bạn</p>
+                <div id="myFriendsList" class="stack-list"></div>
+            </section>
+
+            <!-- 2. Danh sách chờ kết bạn -->
+            <section class="panel-box panel-pending" id="pendingFriendSection">
+                <div class="section-head">
+                    <h2 class="section-title">⏳ Danh sách chờ kết bạn</h2>
+                    <span class="count-pill" id="countPending">0</span>
+                </div>
+                <p class="section-sub">Các lời mời đang chờ đối phương hoặc chờ bạn duyệt</p>
+                <div id="pendingFriendList" class="stack-list"></div>
+            </section>
+
+            <!-- 3. Gợi ý kết bạn -->
+            <section class="panel-box panel-suggest" id="suggestFriendSection">
+                <div class="section-head">
+                    <h2 class="section-title">✨ Gợi ý kết bạn</h2>
+                    <span class="count-pill" id="countSuggest">0</span>
+                </div>
+                <p class="section-sub">Những thành viên khác bạn chưa kết bạn</p>
+                <div id="suggestFriendList" class="stack-list"></div>
+            </section>
+
+            <!-- 4. Bảng xếp hạng Leo Hạng -->
+            <section class="panel-box panel-rank" id="leaderboardSection">
+                <div class="section-head">
+                    <h2 class="section-title">🏆 Bảng Xếp Hạng Leo Hạng</h2>
+                    <span class="count-pill" id="countRank">Top 1</span>
+                </div>
+                <p class="section-sub">Điểm mini-game + quà & tim nhận được. Hạng 1 nhận quà sự kiện!</p>
+                <div id="leaderboardList" class="stack-list"></div>
+            </section>
+
+            <!-- Cài đặt mật khẩu cá nhân -->
+            <section class="panel-box" id="securitySection">
+                <button type="button" id="toggleSecurityBtn" class="btn-ghost btn-compact">🔐 Cài đặt mật khẩu</button>
+                <div id="securityBox" class="hidden">
+                    <div id="setPassArea" class="hidden">
+                        <p class="panel-desc">Bạn chưa đặt mật khẩu đăng nhập.</p>
+                        <div class="pass-wrap">
+                            <input id="newPassInput" type="password" placeholder="Mật khẩu mới" autocomplete="new-password">
+                            <button type="button" class="eye-btn" data-target="newPassInput" aria-label="Hiện mật khẩu">👁️</button>
+                        </div>
+                        <button type="button" id="setPassBtn">Lưu mật khẩu mới</button>
+                    </div>
+
+                    <div id="changePassArea" class="hidden">
+                        <p class="panel-desc">Đổi hoặc gỡ mật khẩu đăng nhập hiện tại.</p>
+                        <div class="pass-wrap">
+                            <input id="oldPassInput" type="password" placeholder="Mật khẩu hiện tại" autocomplete="current-password">
+                            <button type="button" class="eye-btn" data-target="oldPassInput" aria-label="Hiện mật khẩu">👁️</button>
+                        </div>
+                        <div class="pass-wrap">
+                            <input id="changePassInput" type="password" placeholder="Mật khẩu mới (nếu muốn đổi)" autocomplete="new-password">
+                            <button type="button" class="eye-btn" data-target="changePassInput" aria-label="Hiện mật khẩu">👁️</button>
+                        </div>
+                        <div class="btn-row">
+                            <button type="button" id="changePassBtn">Đổi mật khẩu</button>
+                            <button type="button" id="removePassBtn" class="btn-danger">Gỡ mật khẩu</button>
+                        </div>
+                    </div>
+                    <p id="securityMsg" class="status-msg" role="alert"></p>
+                </div>
+            </section>
+
+            <button type="button" id="backToAdminBtn" class="hidden">👑 Quay lại trang Quản trị</button>
+            <button type="button" id="closeBtn" class="btn-ghost">Đóng cổng</button>
+        </main>
+
+        <!-- Màn hình 4: Trang quản trị Admin -->
+        <main class="card hidden" id="adminCard">
+            <h1 class="result-title">Quản trị thành viên</h1>
+            <p class="sub">Thêm, sửa, xóa, bật/tắt & duyệt người mới</p>
+            <button type="button" id="enterAdminMemberBtn">🎄 Vào trang cá nhân (Game, Kết bạn, BXH)</button>
+            <p id="adminToast" class="toast-msg" aria-live="polite"></p>
+
+            <!-- Đổi biểu tượng đầu trang từ thư mục images/ -->
+            <section class="panel-box" id="siteCrestSection">
+                <h2 class="panel-title">🛡️ Biểu tượng trang web (thư mục images/)</h2>
+                <p class="panel-desc">Lưu ảnh vào thư mục <code>images/</code> rồi nhập tên file bên dưới để đổi biểu tượng</p>
+                <div class="crest-editor">
+                    <div class="owl crest-preview">
+                        <img id="adminCrestImg" src="./images/images.jpg" alt="Xem trước biểu tượng">
+                        <span id="adminCrestFallback" class="hidden">🛡️</span>
+                    </div>
+                    <div class="crest-controls">
+                        <input id="crestFileName" type="text" placeholder="Tên file trong images/ (vd: logo.png)" autocomplete="off">
+                        <div class="btn-row">
+                            <button type="button" id="saveCrestBtn" class="btn-compact">💾 Lưu biểu tượng</button>
+                            <button type="button" id="pickCrestBtn" class="btn-ghost btn-compact">📷 Chọn ảnh</button>
+                        </div>
+                        <button type="button" id="resetCrestBtn" class="btn-ghost btn-compact">🔄 Dùng mặc định</button>
+                        <input id="crestFileInput" type="file" accept="image/*" class="hidden">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Đổi chủ đề trang web theo 4 mùa (mỗi mùa 4 mẫu) -->
+            <section class="panel-box" id="siteThemeSection">
+                <h2 class="panel-title">🎨 Chủ đề trang web 4 mùa</h2>
+                <p class="panel-desc">Mỗi mùa có 4 mẫu giao diện &amp; hiệu ứng riêng cho toàn trang web</p>
+                <div class="season-tabs" id="seasonTabs" role="tablist" aria-label="Chọn mùa">
+                    <button type="button" class="season-tab" data-season="xuan">🌸 Xuân</button>
+                    <button type="button" class="season-tab" data-season="ha">☀️ Hạ</button>
+                    <button type="button" class="season-tab" data-season="thu">🍂 Thu</button>
+                    <button type="button" class="season-tab active" data-season="dong">❄️ Đông</button>
+                </div>
+                <div class="theme-grid" id="seasonThemeGrid"></div>
+            </section>
+
+            <!-- Danh sách người mới chờ Admin duyệt mở cổng -->
+            <section id="pendingJoinSection" class="panel-box notify-box hidden">
+                <h2 class="panel-title">🆕 Người mới chờ duyệt mở cổng</h2>
+                <div id="pendingJoinList" class="stack-list"></div>
+            </section>
+
+            <div id="memberList" class="stack-list"></div>
+            <button type="button" id="addMemberBtn">+ Thêm thành viên</button>
+
+            <!-- Biểu mẫu thêm / sửa thành viên -->
+            <section id="memberFormBox" class="panel-box hidden">
+                <h2 id="formTitle" class="panel-title">Thêm thành viên</h2>
+                <div class="field">
+                    <label for="fName">Họ và tên đăng nhập (chỉ lưu mã băm SHA-256)</label>
+                    <input id="fName" type="text" placeholder="Nhập họ tên đầy đủ" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="fDisplayName">Tên hiển thị thực tế</label>
+                    <input id="fDisplayName" type="text" placeholder="Ví dụ: Bảo Ngọc, Minh Khôi" autocomplete="off">
+                </div>
+                <div class="field field-inline">
+                    <label for="fColor">Màu chủ đạo</label>
+                    <div class="color-picker-wrap">
+                        <input id="fColor" type="color" value="#2ee6a8">
+                        <span id="fColorHex">#2ee6a8</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="fText">Câu chào riêng</label>
+                    <textarea id="fText" rows="3" placeholder="Lời chúc Giáng Sinh riêng..."></textarea>
+                </div>
+                <div class="field">
+                    <label for="fBgFile">Nền riêng cho thành viên (không chọn sẽ dùng nền chủ đề web)</label>
+                    <div class="btn-row">
+                        <button type="button" id="fPickBgBtn" class="btn-ghost btn-compact">🖼️ Chọn ảnh nền</button>
+                        <button type="button" id="fClearBgBtn" class="btn-danger btn-compact hidden">🗑️ Dùng nền web</button>
+                    </div>
+                    <input id="fBgFile" type="file" accept="image/*" class="hidden">
+                    <p id="fBgStatus" class="hint-text">Đang dùng nền mặc định của chủ đề web</p>
+                </div>
+                <label class="switch-row">
+                    <input id="fActive" type="checkbox" checked>
+                    <span>Trạng thái hoạt động (Bật cổng cho thành viên)</span>
+                </label>
+                <p id="formMsg" class="status-msg" role="alert"></p>
+                <div class="btn-row">
+                    <button type="button" id="saveMemberBtn">Lưu thành viên</button>
+                    <button type="button" id="cancelMemberBtn" class="btn-ghost">Hủy</button>
+                </div>
+            </section>
+
+            <!-- Sao lưu / khôi phục dữ liệu khi triển khai -->
+            <section class="panel-box">
+                <h2 class="panel-title">☁️ Dữ liệu & Triển khai</h2>
+                <p class="panel-desc">Xuất hoặc nhập file JSON để sao lưu nhanh danh sách thành viên (đã băm tên & mật khẩu).</p>
+                <div class="btn-row">
+                    <button type="button" id="exportDataBtn" class="btn-ghost btn-compact">Xuất JSON</button>
+                    <button type="button" id="importDataBtn" class="btn-ghost btn-compact">Nhập JSON</button>
+                </div>
+                <input id="importDataFile" type="file" accept="application/json" class="hidden">
+            </section>
+
+            <button type="button" id="logoutBtn" class="btn-ghost">Đăng xuất</button>
+        </main>
+    </div>
+
+    <!-- Hộp thoại xác nhận giao diện Lễ Hội Tuyết -->
+    <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="modal-card">
+            <div class="modal-icon" aria-hidden="true">❄️</div>
+            <h2 id="confirmTitle" class="panel-title">Xác nhận thao tác</h2>
+            <p id="confirmText" class="modal-desc"></p>
+            <div class="btn-row">
+                <button type="button" id="confirmCancelBtn" class="btn-ghost">Giữ lại</button>
+                <button type="button" id="confirmOkBtn" class="btn-danger">Xóa</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="./script.js"></script>
+</body>
+</html>
