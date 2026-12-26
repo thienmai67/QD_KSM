@@ -4,3 +4,5 @@ desktop.ini
 *.log
 .env
 .env.*
+backend/node_modules/
+backend/.wrangler/backend/seed.sql

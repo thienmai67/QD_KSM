@@ -256,41 +256,87 @@ function computeScore(member) {
   return member.gamePoints + member.giftsReceived * 10 + member.heartsReceived * 5;
 }
 
-// ===== Tầng lưu trữ dữ liệu (localStorage, sẵn sàng nối API máy chủ khi deploy) =====
+// ===== Tầng dữ liệu: API dùng chung QD_KSM, localStorage chỉ giữ phiên và tùy chọn máy này =====
+const API_BASE = "https://qd-ksm-api.qdksm67.workers.dev";
+async function apiFetch(path, options = {}) {
+  const token = localStorage.getItem("qd_ksm_token") || "";
+  const res = await fetch(API_BASE + path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...(options.headers || {}) }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "API lỗi " + res.status);
+  return data;
+}
+async function apiLogin(name, password = "") {
+  const data = await apiFetch("/api/login", { method: "POST", body: JSON.stringify({ name, password }) });
+  localStorage.setItem("qd_ksm_token", data.token);
+  return data;
+}
 const DataService = {
   async getMembers() {
-    // Khi nối máy chủ (Supabase/Firebase/REST): thay bằng gọi API bất đồng bộ tại đây
-    const raw = localStorage.getItem(STORAGE_KEYS.MEMBERS);
-    if (!raw) {
-      const seeded = SEED_MEMBERS.map(normalizeMember);
-      localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(seeded));
-      return seeded;
-    }
+    let remote = [];
     try {
-      const parsed = JSON.parse(raw);
-      const list = Array.isArray(parsed) ? parsed.map(normalizeMember) : [];
-      if (!list.some(m => m.id === "admin")) {
-        list.unshift(normalizeMember(SEED_MEMBERS[0]));
-        localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(list));
-      }
-      return list;
-    } catch {
-      const seeded = SEED_MEMBERS.map(normalizeMember);
-      localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(seeded));
-      return seeded;
+      const data = await apiFetch("/api/members");
+      remote = data.members || [];
+    } catch { remote = []; }
+    let local = [];
+    try { local = JSON.parse(localStorage.getItem(STORAGE_KEYS.MEMBERS) || "[]"); } catch { local = []; }
+    const localById = new Map(local.map(m => [m.id, m]));
+    let friendships = [];
+    if (localStorage.getItem("qd_ksm_token")) {
+      try { friendships = (await apiFetch("/api/friends")).friendships || []; } catch { friendships = []; }
     }
+    const meId = localStorage.getItem("qd_ksm_member_id") || "";
+    const list = remote.map(r => {
+      const old = localById.get(r.id) || {};
+      const seed = SEED_MEMBERS.find(m => m.id === r.id) || {};
+      const friends = [], outgoingRequests = [], incomingRequests = [];
+      for (const f of friendships) {
+        if (f.status === "accepted") {
+          if (f.member_a === r.id) friends.push(f.member_b);
+          if (f.member_b === r.id) friends.push(f.member_a);
+        } else if (f.member_a === r.id) outgoingRequests.push(f.member_b);
+        else if (f.member_b === r.id) incomingRequests.push(f.member_a);
+      }
+      return normalizeMember({
+        ...old, id: r.id, nameHash: seed.nameHash || old.nameHash || "",
+        displayName: r.displayName || old.displayName || "", text: r.greeting || old.text || "",
+        color: r.color, avatar: r.avatar || old.avatar || "", isAdmin: r.isAdmin, active: true,
+        giftsReceived: r.giftsReceived, heartsReceived: r.heartsReceived, gamePoints: r.gameScore,
+        friends: r.id === meId || friends.length ? friends : (old.friends || []),
+        outgoingRequests, incomingRequests
+      });
+    });
+    const finalList = list.length ? list : SEED_MEMBERS.map(normalizeMember);
+    localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(finalList));
+    return finalList;
   },
 
   async saveMembers(list) {
     const clean = list.map(normalizeMember);
-    try {
-      localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(clean));
-    } catch (err) {
-      if (err && (err.name === "QuotaExceededError" || err.code === 22)) {
-        throw new Error("QUOTA_EXCEEDED");
+    let before = [];
+    try { before = JSON.parse(localStorage.getItem(STORAGE_KEYS.MEMBERS) || "[]"); } catch { before = []; }
+    const beforeById = new Map(before.map(m => [m.id, m]));
+    const meId = localStorage.getItem("qd_ksm_member_id") || "";
+    const meBefore = beforeById.get(meId), meNow = clean.find(m => m.id === meId);
+    if (meId && meBefore && meNow && localStorage.getItem("qd_ksm_token")) {
+      for (const to of meNow.sentGiftsTo.filter(id => !(meBefore.sentGiftsTo || []).includes(id))) {
+        apiFetch("/api/gifts", { method: "POST", body: JSON.stringify({ to, kind: "gift" }) }).catch(() => {});
       }
-      throw err;
+      for (const to of meNow.sentHeartsTo.filter(id => !(meBefore.sentHeartsTo || []).includes(id))) {
+        apiFetch("/api/gifts", { method: "POST", body: JSON.stringify({ to, kind: "heart" }) }).catch(() => {});
+      }
+      for (const to of meNow.outgoingRequests.filter(id => !(meBefore.outgoingRequests || []).includes(id))) {
+        apiFetch("/api/friends/request", { method: "POST", body: JSON.stringify({ to }) }).catch(() => {});
+      }
+      for (const from of (meBefore.incomingRequests || []).filter(id => !meNow.incomingRequests.includes(id) && meNow.friends.includes(id))) {
+        apiFetch("/api/friends/accept", { method: "POST", body: JSON.stringify({ from }) }).catch(() => {});
+      }
+      const gained = meNow.gamePoints - (meBefore.gamePoints || 0);
+      if (gained > 0) apiFetch("/api/game/score", { method: "POST", body: JSON.stringify({ points: gained }) }).catch(() => {});
     }
+    localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(clean));
     return clean;
   },
 
@@ -715,6 +761,10 @@ async function openGate() {
     return;
   }
 
+  try {
+    await apiLogin(nameInput.value);
+    localStorage.setItem("qd_ksm_member_id", member.id);
+  } catch { /* API tạm lỗi vẫn vào bằng dữ liệu máy này */ }
   countdown(() => showMember(member.id, pendingTypedName));
 }
 

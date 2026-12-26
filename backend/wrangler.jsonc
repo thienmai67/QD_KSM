@@ -1,0 +1,12 @@
+{
+  "name": "qd-ksm-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-26",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "qd-ksm-db",
+      "database_id": "7ac474f2-8636-4ab2-b7b4-404587615a97"
+    }
+  ]
+}
